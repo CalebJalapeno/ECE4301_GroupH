@@ -113,14 +113,16 @@ async fn sender(host: &str, port: u16, mech: &str) -> io::Result<()> {
         .expect("gstreamer sender");
 
     for (seq, au) in (1u64..).zip(rx_aus.iter()) {
-        eprintln!("SENDER: AU {} bytes", au.len()); // helpful debug
-        let ts_ns = now_ns();
-        let ct = crypto.enc_tx.seal(crypto.n_tx.next(), seq, &au);
-        write_msg(&mut s, &Msg::Frame { seq, ts_ns, ct }).await?;
+	eprintln!("SENDER: AU {} bytes", au.len());
+	let ts_ns = now_ns();
+	let ct = crypto.enc_tx.seal(crypto.n_tx.next(), seq, &au);
+	if let Err(e) = write_msg(&mut s, &Msg::Frame { seq, ts_ns, ct }).await {
+	    eprintln!("SENDER: write failed at seq={seq}: {e}");
+	    break;
+	}
     }
     Ok(())
 }
-
 
 async fn receiver(port: u16) -> io::Result<()> {
     let addr = format!("0.0.0.0:{port}");
